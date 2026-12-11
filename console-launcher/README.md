@@ -100,3 +100,29 @@ Em alguns aparelhos o seletor aparece ao pressionar Home.
 - Build: `assembleRelease` OK, APK assinado.
 - Testes: 5 testes JVM passando (`RecentsCodecTest`).
 - Sem `TODO`, `FIXME`, mocks ou placeholders.
+
+## Documentação e skills
+
+| Documento | Conteúdo |
+| --- | --- |
+| [`docs/UI-VISUAL-STANDARD.md`](docs/UI-VISUAL-STANDARD.md) | **Padrão visual autoritativo**: paleta dos 4 temas, tipografia, escala de espaçamento, raios, movimento, componentes canônicos, anti-padrões e fluxo de trabalho |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Camadas MVVM, contratos públicos, modelo de dados, fluxo de abertura de app, persistência, permissões e decisões de projeto |
+| [`skills/README.md`](skills/README.md) | Índice das skills operacionais |
+
+### Skills
+
+| Skill | Use quando |
+| --- | --- |
+| [`skills/creating-screens`](skills/creating-screens/SKILL.md) | Criar tela, overlay ou painel novo — classificação de superfície, esqueleto canônico, três estados, foco |
+| [`skills/creating-components`](skills/creating-components/SKILL.md) | Criar/alterar componente — regra dos 80%, assinatura canônica, tokens, performance 120 FPS |
+| [`skills/design-review`](skills/design-review/SKILL.md) | Revisar UI — checklist em 7 blocos com comandos de verificação e template de relatório |
+| [`skills/project-maintenance`](skills/project-maintenance/SKILL.md) | Build, testes, commits, release, atualização de docs, estado de validação honesto |
+
+### Os três invariantes
+
+1. **Zero mocks** — todo dado visível vem de API nativa ou `DataStore`.
+2. **Zero valor literal de design** — cor, texto, espaço, raio e duração vêm de token.
+3. **Foco sempre visível** — gamepad e toque, com estado de foco inequívoco.
+
+**Regra de manutenção:** documentação e código mudam no mesmo commit. Documento desatualizado é pior que documento ausente.
+
