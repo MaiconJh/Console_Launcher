@@ -64,10 +64,8 @@ fun PanelHeader(
             Text(
                 text = title,
                 color = palette.onSurface,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-                style = ConsoleType.sectionTitle
+                style = ConsoleType.sectionTitle,
+                fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
                 Text(

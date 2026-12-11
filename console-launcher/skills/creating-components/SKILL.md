@@ -1,179 +1,127 @@
-# SKILL — Criar e alterar componentes
-
-Procedimento para adicionar ou modificar componentes em `app/src/main/java/com/consolelauncher/ui/components/`.
-
-**Leia antes:** [`../../docs/UI-VISUAL-STANDARD.md`](../../docs/UI-VISUAL-STANDARD.md) — seções 5 (raio), 6 (vidro), 8 (componentes canônicos).
-
+---
+name: creating-components
+description: Creates or modifies Compose components in Console Launcher's ui/components directory. Use when a UI element needs to be reused, parameterized, or extracted — enforces the 80 percent reuse rule, the canonical parameter order, token-only styling, focus ownership, and the performance rules needed to hold 60/120 FPS while scrolling the app carousel. Includes a component template asset and a review checklist.
+license: MIT
 ---
 
-## Passo 0 — A regra dos 80%
+# Creating components
 
-Antes de escrever um componente novo, responda honestamente:
+## The 80% rule
 
-> **80% do que eu preciso já existe em `ui/components/`?**
+Before writing anything, answer honestly:
 
-Se sim → **parametrize o existente**. Um componente com `focused: Boolean = false` cobre infinitamente mais casos que dois componentes quase iguais.
+> **Does an existing component already cover 80% of what I need?**
 
-Se não → justifique no commit por que a reutilização não serve.
+If yes, **parameterize the existing one**. A single component with `focused: Boolean = false` beats two near-identical components forever. If no, justify the new component in the commit body.
 
-### Inventário atual (não duplique)
+## Inventory — do not duplicate
 
-| Arquivo | Componentes |
+| File | Components |
 | --- | --- |
 | `AppIcon.kt` | `AppIcon`, `AppBackdrop`, `ShelfCard` |
-| `Chrome.kt` | `TopBar`, `CommandBar` (+ `FilterTab`, `StatusIcon`, `BatteryIndicator`, `CommandChip` privados) |
+| `Chrome.kt` | `TopBar`, `CommandBar` |
 | `Panels.kt` | `PanelHeader`, `GlassSurface`, `ActionRow`, `SliderRow`, `PanelDivider`, `PanelSectionLabel`, `EmptyShelf` |
 
----
+Full contracts for each: `../applying-visual-standard/references/components.md`.
 
-## Passo 1 — Escolha a categoria do componente
+## Four categories
 
-| Categoria | Contrato | Exemplo |
+| Category | Contract | Example |
 | --- | --- | --- |
-| **Primitivo** | Sem estado, sem negócio. Só pixel + token. | `PanelDivider`, `AppIcon` |
-| **Composto** | Combina primitivos, recebe callbacks. Sem acesso a ViewModel. | `ActionRow`, `SliderRow` |
-| **Chrome** | Estrutura fixa de tela (topo, rodapé). | `TopBar`, `CommandBar` |
-| **Domínio** | Conhece `AppInfo`/`SystemStatus`. | `ShelfCard`, `AppBackdrop` |
+| Primitive | no state, no business logic | `PanelDivider`, `AppIcon` |
+| Composite | combines primitives, receives callbacks | `ActionRow`, `SliderRow` |
+| Chrome | fixed screen structure | `TopBar`, `CommandBar` |
+| Domain | knows `AppInfo` / `SystemStatus` | `ShelfCard`, `AppBackdrop` |
 
-**Regra absoluta:** nenhum componente em `ui/components/` acessa `LauncherViewModel`. Ele recebe dados e lambdas. Isso mantém o componente testável e reutilizável.
+## Absolute rule: no ViewModel
+
+No component in `ui/components/` may reference `LauncherViewModel`. Components receive data and lambdas.
 
 ```kotlin
-// ✅ correto
-@Composable
-fun ActionRow(label: String, value: String?, onClick: () -> Unit)
+// correct
+@Composable fun ActionRow(label: String, value: String?, onClick: () -> Unit)
 
-// ❌ errado — acopla a camada
-@Composable
-fun ActionRow(viewModel: LauncherViewModel)
+// wrong — couples presentation to state
+@Composable fun ActionRow(viewModel: LauncherViewModel)
 ```
 
----
+This keeps components pure, previewable, and reusable across screens.
 
-## Passo 2 — Assinatura canônica
-
-Toda assinatura segue esta ordem. Não reordene.
+## Canonical signature
 
 ```kotlin
 @Composable
 fun MeuComponente(
-    dadoObrigatorio: String,              // 1. dados obrigatórios
-    modifier: Modifier = Modifier,        // 2. modifier sempre com default
-    estadoVisual: Boolean = false,        // 3. flags visuais com default
-    onAcao: () -> Unit                    // 4. callbacks por último
+    dadoObrigatorio: String,        // 1. required data
+    modifier: Modifier = Modifier,  // 2. always second, always applied at root
+    estadoVisual: Boolean = false,  // 3. visual flags with defaults
+    onAcao: () -> Unit              // 4. callbacks last
 ) { }
 ```
 
-- `modifier` **sempre** existe e **sempre** é aplicado no nó raiz: `Box(modifier = modifier...)`.
-- Nada de `Int` para tamanho, cor ou raio solto se já existe token. Use `Dp`, `Color` ou `ConsoleType`.
-- Flag booleana deve ter nome de estado, não de ação: `focused`, não `setFocused`.
+Never reorder. Never omit `modifier`. Apply it to the root node: `Box(modifier = modifier...)`.
 
----
+Boolean flags are named as **state**, not action: `focused`, not `setFocused`.
 
-## Passo 3 — Tokens obrigatórios
+## Token-only styling
 
 ```kotlin
 val palette = LocalConsolePalette.current
 ```
 
-| O que | Token |
+| Concern | Source |
 | --- | --- |
-| Cor | `palette.primary / primarySoft / glow / surface / surfaceElevated / onSurface / muted` |
-| Texto | `ConsoleType.heroTitle / heroSubtitle / sectionTitle / button / body / micro` |
-| Raio | tabela da seção 5 do standard |
-| Duração | tabela da seção 7 do standard |
-| Alpha | tabela da seção 2.3 do standard |
+| Color | `palette.primary / primarySoft / glow / surface / surfaceElevated / onSurface / muted` |
+| Text | `ConsoleType.heroTitle / heroSubtitle / sectionTitle / button / body / micro` |
+| Radius | `../applying-visual-standard/references/typography-and-layout.md` |
+| Duration | `../applying-visual-standard/references/motion-and-depth.md` |
+| Alpha | `../applying-visual-standard/references/palette.md` |
 
-**Proibido:** `Color(0xFF...)` fora de `ui/theme/Theme.kt`. `Color.Red`, `Color.White` só com `.copy(alpha = ...)` em borda/scrim.
+Banned: `Color(0xFF...)` outside `ui/theme/Theme.kt`; inline `fontSize`; arbitrary `dp` for spacing or radius.
 
----
+## Focus is owned by the component
 
-## Passo 4 — Foco é parte do componente, não do chamador
-
-Se o componente é interativo, ele recebe foco e **desenha** o foco.
+If the component is interactive, it renders its own focus.
 
 ```kotlin
-@Composable
-fun MeuItem(
-    label: String,
-    modifier: Modifier = Modifier,
-    focused: Boolean = false,
-    onClick: () -> Unit
-) {
-    val palette = LocalConsolePalette.current
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(13.dp))
-            .background(
-                if (focused) palette.primary.copy(alpha = 0.18f) else Color.Transparent
-            )
-            .then(
-                if (focused) Modifier.border(1.dp, palette.primarySoft, RoundedCornerShape(13.dp))
-                else Modifier
-            )
-            .consoleClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
-    ) { /* ... */ }
-}
+Row(
+    modifier = modifier
+        .clip(RoundedCornerShape(13.dp))
+        .background(if (focused) palette.primary.copy(alpha = 0.18f) else Color.Transparent)
+        .then(if (focused) Modifier.border(1.dp, palette.primarySoft, RoundedCornerShape(13.dp)) else Modifier)
+        .consoleClickable(onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 11.dp)
+)
 ```
 
-Quando o componente cuida do próprio foco internamente (como `ShelfCard` via `onFocused`), exponha um callback `onFocused: (Boolean) -> Unit` e deixe o chamador sincronizar com o ViewModel.
+When focus is managed internally (as `ShelfCard` does), expose `onFocused: (Boolean) -> Unit` so the caller can sync the ViewModel.
 
----
+## Performance rules (60/120 FPS)
 
-## Passo 5 — Animação: siga a tabela
+1. **`remember` every allocation.** `remember(app.icon) { app.icon.asImageBitmap() }`.
+2. **Stable `key` in lists.** `itemsIndexed(apps, key = { _, item -> item.packageName })`.
+3. **No I/O in composition.** `PackageManager`, `Palette`, `DataStore` → `LaunchedEffect` + `Dispatchers.IO/Default`.
+4. **Infinite animation only on the focused item.** One halo, not fifty.
+5. **No `Modifier.shadow`.** Forces a render-node layer per item.
+6. **Never animate `Modifier.size`.** Animate `graphicsLayer { scale }`.
 
-| O que animar | Duração | Padrão |
-| --- | --- | --- |
-| Escala de foco | `140ms` | `animateFloatAsState` |
-| Cor/fundo no foco | `120–150ms` | `animateColorAsState` |
-| Halo pulsante | `1500ms` | `infiniteRepeatable` + `Reverse` |
-| Sweep rotativo | `5200ms` | `infiniteRepeatable` + `LinearEasing` |
+## Where the detail lives
 
-**Nunca** use `spring` com bounce. **Nunca** anime `Modifier.size` — anime `graphicsLayer`/`scale`.
-
----
-
-## Passo 6 — Performance (60/120 FPS)
-
-O launcher precisa sustentar 120 FPS ao rolar o carrossel. Regras:
-
-1. **`remember` em tudo que aloca.** Bitmap → `asImageBitmap()` dentro de `remember(bitmap)`.
-2. **`key` estável em listas.** `itemsIndexed(apps, key = { _, item -> item.packageName })`.
-3. **Nenhum trabalho de I/O em composição.** Leitura de `PackageManager`, `Palette`, `Settings` → `LaunchedEffect` + `Dispatchers.IO/Default`.
-4. **Animação infinita só em item focado.** Halo animado em 50 cards simultâneos derruba o frame rate.
-5. **Sem `Modifier.shadow`.** Use `graphicsLayer`/borda.
-
-```kotlin
-// ✅ bitmap lembrado
-val image = remember(app.icon) { app.icon.asImageBitmap() }
-
-// ❌ recria bitmap a cada recomposição
-val image = app.icon.asImageBitmap()
-```
-
----
-
-## Passo 7 — Checklist
-
-- [ ] Não duplica componente existente (regra dos 80%)
-- [ ] `modifier` como 2º parâmetro, aplicado no nó raiz
-- [ ] Zero hex/`sp`/`dp`/duração literal
-- [ ] Estado de foco visível quando interativo
-- [ ] `consoleClickable*` — nunca `clickable` cru
-- [ ] Bitmaps e listas com `remember`/`key`
-- [ ] Nenhum I/O em composição
-- [ ] Nenhum acesso a ViewModel
-- [ ] Sem `shadow`, sem spring bounce
-- [ ] `./build.sh` passou
-
----
-
-## Erros comuns
-
-| Sintoma | Correção |
+| Need | File |
 | --- | --- |
-| Scroll engasga | bitmap sem `remember` ou halo animado em item não focado |
-| Componente "ignora" modifier externo | `modifier` não aplicado no nó raiz |
-| Foco não aparece em 2 lugares | `onFocused` não está sincronizando o ViewModel |
-| Texto corta em telas pequenas | falta `maxLines` + `TextOverflow.Ellipsis` |
-| Cor diferente do tema | hex solto em vez de `LocalConsolePalette` |
+| Ready-to-adapt component file | `assets/ComponentTemplate.kt` |
+| Performance deep dive | `references/performance.md` |
+| Reuse decision worked examples | `references/reuse-decisions.md` |
+
+## Checklist
+
+- [ ] Does not duplicate an existing component (80% rule)
+- [ ] `modifier` second parameter, applied at root
+- [ ] Zero hex / inline `sp` / arbitrary `dp` / literal duration
+- [ ] Visible focus state when interactive
+- [ ] `consoleClickable*`, never raw `clickable`
+- [ ] Bitmaps and list items use `remember` / `key`
+- [ ] No I/O in composition
+- [ ] No ViewModel reference
+- [ ] No `shadow`, no spring bounce
+- [ ] `./build.sh` passes

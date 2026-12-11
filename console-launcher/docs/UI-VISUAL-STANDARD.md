@@ -134,6 +134,9 @@ Não invente alpha. Estes são os únicos valores em uso:
 | `button` | SemiBold | `15sp` | — | `0.4sp` | Rótulo de botão e aba |
 | `body` | Normal | `14sp` | — | `0` | Texto corrido, linhas de ação |
 | `micro` | Medium | `11sp` | — | `0.9sp` | Pacote, metadados, legenda |
+| `panelHeading` | Bold | `20sp` | — | `-0.2sp` | Nome do app no cabeçalho do modal de opções |
+| `metric` | Bold | `26sp` | — | `-0.5sp` | Métrica numérica de destaque (bateria) |
+| `badge` | SemiBold | `9sp` | — | `1.2sp` | Etiqueta curta de estado (`JOGO`, `ATIVO`) |
 
 **Regras:**
 - Rótulo de micro-categoria usa `micro` com `letterSpacing = 1.6sp` e caixa alta.

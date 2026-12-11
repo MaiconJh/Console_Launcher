@@ -111,12 +111,21 @@ Em alguns aparelhos o seletor aparece ao pressionar Home.
 
 ### Skills
 
+Seguem o formato **Agent Skills** (Anthropic): `SKILL.md` com frontmatter YAML (`name`, `description`), *progressive disclosure* via `references/`, verificações executáveis em `scripts/` e scaffolds copiáveis em `assets/`.
+
 | Skill | Use quando |
 | --- | --- |
+| [`skills/applying-visual-standard`](skills/applying-visual-standard/SKILL.md) | Estilizar, reestilizar ou revisar qualquer UI Compose — paleta, tipografia, espaçamento, raios, movimento, vidro, foco |
 | [`skills/creating-screens`](skills/creating-screens/SKILL.md) | Criar tela, overlay ou painel novo — classificação de superfície, esqueleto canônico, três estados, foco |
-| [`skills/creating-components`](skills/creating-components/SKILL.md) | Criar/alterar componente — regra dos 80%, assinatura canônica, tokens, performance 120 FPS |
-| [`skills/design-review`](skills/design-review/SKILL.md) | Revisar UI — checklist em 7 blocos com comandos de verificação e template de relatório |
-| [`skills/project-maintenance`](skills/project-maintenance/SKILL.md) | Build, testes, commits, release, atualização de docs, estado de validação honesto |
+| [`skills/creating-components`](skills/creating-components/SKILL.md) | Criar/alterar componente — regra dos 80%, assinatura canônica, tokens, performance 60/120 FPS |
+| [`skills/design-review`](skills/design-review/SKILL.md) | Revisar UI — 7 blocos, script de auditoria executável + checagem manual de gamepad |
+| [`skills/project-maintenance`](skills/project-maintenance/SKILL.md) | Build, testes, commits, release, sincronização de docs, estado de validação honesto |
+
+Auditoria automatizada (obrigatória antes de release):
+
+```bash
+python3 skills/design-review/scripts/audit_ui.py
+```
 
 ### Os três invariantes
 

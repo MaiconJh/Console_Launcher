@@ -112,6 +112,30 @@ object ConsoleType {
         fontSize = 11.sp,
         letterSpacing = 0.9.sp
     )
+
+    /** Nome do aplicativo no cabeçalho do menu de opções. */
+    val panelHeading: TextStyle = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        letterSpacing = (-0.2).sp
+    )
+
+    /** Métrica numérica de destaque (percentual de bateria). */
+    val metric: TextStyle = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        letterSpacing = (-0.5).sp
+    )
+
+    /** Etiqueta de estado curta dentro de card ou seletor (JOGO, ATIVO). */
+    val badge: TextStyle = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 9.sp,
+        letterSpacing = 1.2.sp
+    )
 }
 
 @Composable

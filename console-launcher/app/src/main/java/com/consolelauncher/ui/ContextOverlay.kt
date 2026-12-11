@@ -95,8 +95,7 @@ fun ContextOverlay(
                                 Text(
                                     text = app.label,
                                     color = palette.onSurface,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = ConsoleType.panelHeading,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

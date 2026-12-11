@@ -1,133 +1,63 @@
-# SKILL — Criar telas, painéis e overlays
-
-Procedimento para adicionar uma superfície nova ao launcher sem romper a coerência visual.
-
-**Leia antes:** [`../../docs/UI-VISUAL-STANDARD.md`](../../docs/UI-VISUAL-STANDARD.md) — seções 2 (paleta), 4 (layout), 7 (movimento) e 9 (foco).
-
+---
+name: creating-screens
+description: Builds a new screen, side panel, modal, or internal section in Console Launcher's Compose UI. Use when adding a surface to the launcher — classifies it into one of four surface types, provides the canonical overlay skeleton with scrim and slide choreography, enforces the three mandatory list states, and wires gamepad focus plus sound cues. Includes a copy-paste overlay template asset.
+license: MIT
 ---
 
-## Passo 0 — Classifique a superfície
+# Creating screens
 
-O launcher tem exatamente **quatro tipos de superfície**. Identifique o seu antes de escrever código; cada tipo tem um contrato diferente.
+The launcher has exactly **four surface types**. Identify yours before writing code — each has a different contract, and a fifth type does not exist.
 
-| Tipo | Exemplo | Chave no estado | Animação | Scrim |
+## Surface classification
+
+| Type | Example | State key | Animation | Scrim |
 | --- | --- | --- | --- | --- |
-| **Tela raiz** | `HomeScreen` | — | — | — |
-| **Overlay lateral** | `GuideOverlay`, `SystemOverlay` | `guideVisible`, `systemVisible` | slide + fade | `0.62f` |
-| **Overlay modal** | `ContextOverlay` | `contextPackage` | scale `0.94→1.0` + fade | `0.66f` |
-| **Seção interna** | Recents, Library, Shelf | estado local `remember` | — | — |
+| **Root screen** | `HomeScreen` | — | — | — |
+| **Side overlay** | `GuideOverlay`, `SystemOverlay` | `guideVisible`, `systemVisible` | slide + fade | `0.62f` |
+| **Modal** | `ContextOverlay` | `contextPackage` | scale `0.94→1.0` + fade | `0.66f` |
+| **Internal section** | Recents, Library, Shelf | local `remember` | — | — |
 
-**Não crie um quinto tipo.** Se a sua tela não encaixa em nenhum dos quatro, provavelmente ela é uma **seção interna** de um overlay existente — prefira isso.
+If your surface fits none of these, it is almost certainly an **internal section** of an existing overlay. Prefer that over inventing a new panel.
 
----
+## Non-negotiables
 
-## Passo 1 — Estado vem do ViewModel, nunca de `remember` para dado persistente
+1. **State comes from the ViewModel.** Real data never lives in `remember`. `remember` is legal only for pure UI state: selected tab, search text, local clock.
+2. **Scrim uses `consoleScrim`**, never `consoleClickable` — a full-screen ripple looks broken.
+3. **Exit is faster than enter.** Slide `260/220`, fade `180/160`.
+4. **The panel hugs the edge** with a `20–26dp` margin. It never centers itself.
+5. **Every panel opens with `PanelHeader` + `PanelDivider`.**
+6. **All three list states exist**: loading, empty, populated.
+7. **Every interactive item uses `consoleClickable*`** and draws its own focus.
+8. **Closing plays `Cue.OVERLAY_CLOSE`.**
 
-Toda superfície que mostra dado real lê de `LauncherUiState`.
+## Canonical skeleton
 
-```kotlin
-// ✅ correto
-@Composable
-fun MinhaTela(state: LauncherUiState, viewModel: LauncherViewModel) {
-    val shelf = LauncherViewModel.shelfOf(state)
-}
-
-// ❌ errado — fonte duplicada de verdade
-@Composable
-fun MinhaTela() {
-    var apps by remember { mutableStateOf(emptyList<AppInfo>()) }
-}
-```
-
-`remember` é permitido **apenas** para estado puramente de UI: aba selecionada, texto de busca, clock local.
-
-### Se precisar de um campo novo no estado
-
-Adicione em `LauncherUiState` (efêmero) ou em `AppSettings` (persistente), nunca em ambos.
-
-- **Persistente** (sobrevive a reboot) → `AppSettings` + `SettingsRepository` + chave em `DataStore`.
-- **Efêmero** (só nesta sessão) → `LauncherUiState` + setter no `LauncherViewModel`.
-
----
-
-## Passo 2 — Estrutura de overlay lateral (copy-paste seguro)
-
-Este é o esqueleto canônico. Copie e adapte; não improvise a coreografia.
+Copy `assets/OverlayTemplate.kt` and rename. The structure is:
 
 ```kotlin
-@Composable
-fun MeuOverlay(
-    visible: Boolean,
-    state: LauncherUiState,
-    viewModel: LauncherViewModel,
-    sound: SoundEngine,
-    onClose: () -> Unit
-) {
-    Box(Modifier.fillMaxSize()) {
-        // 1. Scrim — fecha ao toque, sem ripple
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(180))
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .consoleScrim(onClick = onClose)
-            )
-        }
-
-        // 2. Painel — desliza da borda
-        AnimatedVisibility(
-            visible = visible,
-            enter = slideInHorizontally(tween(260)) { -it } + fadeIn(tween(200)),
-            exit = slideOutHorizontally(tween(220)) { -it } + fadeOut(tween(160))
-        ) {
-            // 3. Conteúdo em vidro
-            Row(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.72f)   // largura útil do overlay
-                    .padding(start = 26.dp, top = 20.dp, bottom = 20.dp)
-            ) {
-                // rail de navegação (216.dp) + GlassSurface do conteúdo
-            }
+Box(Modifier.fillMaxSize()) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+        Box(
+            Modifier.fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.62f))
+                .consoleScrim(onClick = onClose)
+        )
+    }
+    AnimatedVisibility(
+        visible,
+        enter = slideInHorizontally(tween(260)) { -it } + fadeIn(tween(200)),
+        exit  = slideOutHorizontally(tween(220)) { -it } + fadeOut(tween(160))
+    ) {
+        Row(Modifier.fillMaxHeight().fillMaxWidth(0.72f).padding(start = 26.dp, top = 20.dp, bottom = 20.dp)) {
+            // navigation rail (216.dp) + GlassSurface content
         }
     }
 }
 ```
 
-**Regras do esqueleto:**
-- Scrim usa `consoleScrim`, **nunca** `consoleClickable` (ripple em tela cheia fica errado).
-- Entrada mais lenta que saída. `260/220` para slide, `180/160` para fade.
-- O painel **não** centraliza na tela: encosta na borda com margem de `20–26.dp`.
-- Fechar sempre toca `SoundEngine.Cue.OVERLAY_CLOSE`.
+Negative lambda (`{ -it }`) slides from the left; positive (`{ it }`) slides from the right. The System panel uses the positive form.
 
----
-
-## Passo 3 — Cabeçalho obrigatório
-
-Todo painel começa igual. Não invente um header novo.
-
-```kotlin
-PanelHeader(
-    title = "Meu Painel",
-    subtitle = "Descrição curta do que há aqui",
-    onBack = onClose
-)
-Spacer(Modifier.height(16.dp))
-PanelDivider()
-Spacer(Modifier.height(14.dp))
-```
-
-Depois disso, agrupe conteúdo com `PanelSectionLabel("SEÇÃO")` antes de cada bloco.
-
----
-
-## Passo 4 — Os três estados (obrigatório)
-
-Toda lista precisa dos três. **Sem exceção.**
+## The three states
 
 ```kotlin
 when {
@@ -137,82 +67,57 @@ when {
     )
     items.isEmpty() -> EmptyPanelMessage(
         "Nenhum item aqui",
-        "Descrição honesta do motivo."   // + ação real se houver
+        "Honest reason why this list is empty."
     )
-    else -> LazyColumn { /* conteúdo real */ }
+    else -> LazyColumn { /* real content */ }
 }
 ```
 
-Proibido: shimmer, skeleton, spinner decorativo, "carregando..." eterno. O `PackageManager` responde em milissegundos — se trava, é bug, não estado.
+Banned: shimmer, skeleton, decorative spinner, an eternal "Carregando...". `PackageManager` answers in milliseconds — if it hangs, that is a bug, not a state.
 
----
+## Adding state
 
-## Passo 5 — Foco e gamepad
+| Kind | Where | How |
+| --- | --- | --- |
+| **Durable** (survives reboot) | `AppSettings` | add field + `SettingsRepository` method + DataStore key |
+| **Ephemeral** (this session) | `LauncherUiState` | add field + setter on `LauncherViewModel` |
 
-Cada item interativo recebe um dos três modificadores. **Nunca `Modifier.clickable` cru.**
+Never both. Never `remember` for durable state — it dies with the process.
 
-```kotlin
-// Item simples
-Row(Modifier.consoleClickable(onClick = ::acao) { /* foco visível */ })
+## Focus and keys
 
-// Item com ação secundária (X / toque longo)
-Row(Modifier.consoleClickableWithSecondary(onClick = ::abrir, onSecondary = ::opcoes))
+- Initial focus on the first interactive item, after the first frame: see `references/focus-patterns.md`.
+- Global keys (`L1`, `R1`, `B`) are already handled in `MainActivity.dispatchKeyEvent`. Do not duplicate them.
+- A surface-specific key goes in `onKeyEvent` on the focused component.
 
-// Fundo de overlay
-Box(Modifier.consoleScrim(onClick = onClose))
-```
+## Sound cues
 
-**Foco inicial:** se a superfície é a Home, requisite foco no primeiro item após o primeiro frame:
-
-```kotlin
-LaunchedEffect(chaveDoPrimeiroItem) {
-    withFrameNanos { }
-    runCatching { initialFocus.requestFocus() }
-}
-```
-
-**Teclas globais** já são tratadas em `MainActivity.dispatchKeyEvent`: `L1/L2` → Guia, `R1/R2` → Sistema, `B/SELECT/BACK` → fecha overlay ativo. Se a sua tela precisa de tecla própria, trate via `onKeyEvent` no item — **não** adicione ao `dispatchKeyEvent` sem necessidade real.
-
----
-
-## Passo 6 — Som
-
-| Interação | Cue |
+| Interaction | Cue |
 | --- | --- |
-| Mover foco / trocar aba | `NAVIGATE` |
-| Confirmar / tocar botão | `CONFIRM` |
-| Voltar / fechar modal | `BACK` |
-| Abrir painel lateral | `OVERLAY_OPEN` |
-| Fechar painel lateral | `OVERLAY_CLOSE` |
+| Move focus / switch tab | `NAVIGATE` |
+| Confirm / press button | `CONFIRM` |
+| Back / close modal | `BACK` |
+| Open side panel | `OVERLAY_OPEN` |
+| Close side panel | `OVERLAY_CLOSE` |
 
-```kotlin
-sound.play(SoundEngine.Cue.CONFIRM)
-```
+## Where the detail lives
 
-Toda ação audível vem daqui. Nunca instancie `AudioTrack`/`MediaPlayer` na tela.
-
----
-
-## Passo 7 — Checklist antes de abrir o PR
-
-- [ ] Encosta na borda com margem, não centraliza
-- [ ] Scrim `0.62f` (lateral) ou `0.66f` (modal) com `consoleScrim`
-- [ ] `PanelHeader` + `PanelDivider` no topo
-- [ ] Três estados cobertos
-- [ ] Todo item tem foco visível + `consoleClickable*`
-- [ ] Cues de som corretos
-- [ ] Zero hex, `sp` ou `dp` inventado — tokens apenas
-- [ ] Testado com teclado/gamepad **e** toque
-- [ ] `./build.sh` passou
-
----
-
-## Erros comuns (e o que fazer no lugar)
-
-| Sintoma | Correção |
+| Need | File |
 | --- | --- |
-| Painel "flutua" no meio da tela | `.align(Alignment.CenterStart/CenterEnd)` + margem de borda |
-| Item não responde ao botão A | trocou `consoleClickable` por `clickable` |
-| Foco invisível | adicione borda `primary`/`primarySoft` ou halo |
-| Tela trava ao abrir | leitura de `PackageManager` na main thread — mova para `Dispatchers.IO` |
-| Some ao girar a tela | o `configChanges` do manifesto já cobre; se sumiu, o estado está em `remember` e deveria estar no ViewModel |
+| Copy-paste overlay file | `assets/OverlayTemplate.kt` |
+| Focus requester, scroll-into-view, key handling | `references/focus-patterns.md` |
+| State modelling rules | `references/state-modelling.md` |
+| Surface specs, geometry, scrim values | `../applying-visual-standard/references/typography-and-layout.md` |
+
+## Checklist
+
+- [ ] Surface type identified
+- [ ] Hugs the edge with `20–26dp` margin, does not center
+- [ ] Scrim `0.62f` (side) or `0.66f` (modal) via `consoleScrim`
+- [ ] `PanelHeader` + `PanelDivider` at the top
+- [ ] Three states covered
+- [ ] Every item has visible focus + `consoleClickable*`
+- [ ] Correct sound cues
+- [ ] Zero literal hex / `sp` / arbitrary `dp`
+- [ ] Works with controller **and** touch
+- [ ] `./build.sh` passes

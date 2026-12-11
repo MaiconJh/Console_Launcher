@@ -161,8 +161,7 @@ private fun SystemPanel(
                     Text(
                         text = system.batteryPercent?.let { "$it%" } ?: "Indisponível",
                         color = palette.onSurface,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
+                        style = ConsoleType.metric
                     )
                     Text(
                         text = system.batteryStatusLabel.ifBlank { "Bateria" },

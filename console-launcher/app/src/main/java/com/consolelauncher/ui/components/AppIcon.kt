@@ -45,6 +45,7 @@ fun AppIcon(
     corner: Int = 20
 ) {
     val palette = LocalConsolePalette.current
+    val image = remember(app.icon) { app.icon.asImageBitmap() }
     Box(
         modifier = modifier
             .size(size.dp)
@@ -59,7 +60,7 @@ fun AppIcon(
             )
     ) {
         Image(
-            bitmap = app.icon.asImageBitmap(),
+            bitmap = image,
             contentDescription = app.label,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -76,6 +77,7 @@ fun AppIcon(
 fun AppBackdrop(app: AppInfo, modifier: Modifier = Modifier) {
     val palette = LocalConsolePalette.current
     val banner = app.banner
+    val artwork = remember(banner, app.icon) { (banner ?: app.icon).asImageBitmap() }
     var accent by remember(app.packageName) { mutableStateOf<Color?>(null) }
 
     LaunchedEffect(app.packageName) {
@@ -87,7 +89,7 @@ fun AppBackdrop(app: AppInfo, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(palette.background)) {
         Image(
-            bitmap = (banner ?: app.icon).asImageBitmap(),
+            bitmap = artwork,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,

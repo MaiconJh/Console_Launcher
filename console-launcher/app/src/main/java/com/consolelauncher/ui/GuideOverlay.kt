@@ -161,8 +161,8 @@ private fun GuidePanel(
                     Text(
                         text = "Menu Guia",
                         color = palette.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        style = ConsoleType.sectionTitle,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Console Launcher",
@@ -441,7 +441,7 @@ private fun LibrarySection(
                     Text(
                         text = "JOGO",
                         color = palette.primarySoft,
-                        style = ConsoleType.micro.copy(fontSize = 9.sp)
+                        style = ConsoleType.badge
                     )
                 }
             }
@@ -525,7 +525,7 @@ private fun PersonalizationSection(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PanelSectionLabel("Tema de destaque")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(LauncherTheme.entries.toList()) { theme ->
+            items(LauncherTheme.entries.toList(), key = { it.storageKey }) { theme ->
                 val selected = state.settings.theme == theme
                 val themePalette = com.consolelauncher.ui.theme.paletteFor(theme)
                 Column(
@@ -563,7 +563,7 @@ private fun PersonalizationSection(
                         Text(
                             text = "ATIVO",
                             color = themePalette.primarySoft,
-                            style = ConsoleType.micro.copy(fontSize = 9.sp)
+                            style = ConsoleType.badge
                         )
                     }
                 }

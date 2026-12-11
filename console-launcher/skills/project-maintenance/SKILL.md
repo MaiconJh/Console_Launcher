@@ -1,165 +1,107 @@
-# SKILL — Manutenção do projeto
-
-Build, teste, commit, release e atualização de documentação.
-
+---
+name: project-maintenance
+description: Builds, tests, commits, releases, and keeps documentation in sync for the Console Launcher Android project. Use when running a build or signing an APK, adding or fixing unit tests, writing a commit message, cutting a release, updating the visual standard or architecture docs, or reporting what was and was not verified. Covers the Gradle build script, test conventions, commit format, the doc-update matrix, and the honest validation state of this environment.
+license: MIT
 ---
 
-## 1. Build
+# Project maintenance
 
-### Pré-requisitos
-
-| Item | Versão |
-| --- | --- |
-| JDK | 17 |
-| Android SDK | platform 35, build-tools 35.0.0 |
-| Gradle | 8.9 |
-
-### Comando canônico
+## Build
 
 ```bash
 cd console-launcher
 ./build.sh
 ```
 
-O script:
-1. Resolve `ANDROID_HOME` / `JAVA_HOME`
-2. Gera `keystore/console-launcher.jks` se ausente
-3. Roda `testReleaseUnitTest` + `assembleRelease`
-4. Valida a assinatura com `apksigner verify`
+The script resolves `ANDROID_HOME` / `JAVA_HOME`, generates the release keystore if missing, runs `testReleaseUnitTest` + `assembleRelease`, then verifies the signature with `apksigner`.
 
-### Saída
+Output: `app/build/outputs/apk/release/app-release.apk`
 
-```
-app/build/outputs/apk/release/app-release.apk
-```
+Prerequisites and troubleshooting: `references/build-and-release.md`.
 
-> ⚠️ O APK **não** é versionado (`.gitignore`). O código e o keystore de release (credenciais conhecidas, para builds reproduzíveis) são.
-
-### Build limpo (quando o Gradle empaca)
+## Tests
 
 ```bash
 cd console-launcher
-rm -rf build app/build .gradle .kotlin
-./build.sh
+gradle :app:testReleaseUnitTest      # build.sh already runs this
 ```
 
----
+Results land in `app/build/test-results/testReleaseUnitTest/`.
 
-## 2. Testes
+**Rule:** pure logic and serialization get JVM tests. Anything depending on `PackageManager`, `AudioManager`, or `BatteryManager` is verified on a device — and must be declared as **não validado** when no device is available. Never claim a device test that did not happen.
 
-```bash
-cd console-launcher
-grade :app:testReleaseUnitTest     # ou via ./build.sh, que já roda
-```
+Current coverage: `RecentsCodecTest`, 5 cases (empty decode, round-trip, corrupted entries, dedupe, cap).
 
-Resultado em `app/build/test-results/testReleaseUnitTest/`.
+Test conventions: `references/testing.md`.
 
-### Estado atual
-
-`RecentsCodecTest` — 5 testes (decode vazio, round-trip, entradas corrompidas, dedupe, limite).
-
-### Regra de teste
-
-Lógica pura e serialização **devem** ter teste JVM. Tudo que depende de `PackageManager`, `AudioManager` etc. é validado em dispositivo — declare explicitamente como "não validado" quando não houver aparelho disponível. Nunca finja que testou.
-
----
-
-## 3. Convenção de commit
+## Commit format
 
 ```
-<área>: <o que mudou>
+<area>: <what changed>
 
-- detalhe 1
-- detalhe 2
+- detail
+- detail
 ```
 
-Áreas: `ui`, `audio`, `data`, `system`, `docs`, `skills`, `build`.
+Areas: `ui`, `audio`, `data`, `system`, `docs`, `skills`, `build`.
 
-Exemplos:
+One commit per intent. Do not mix a UI refactor with a new audio feature.
 
-```
-audio: add ConsoleSoundEngine with SoundPool and 3 profiles
-ui: animate focus halo on shelf cards
-docs: document visual standard v1.0
-```
+## The doc-update matrix
 
-**Um commit por intenção.** Não misture refatoração de UI com nova feature de áudio.
+This is the most important rule here. Documentation and code change in the **same commit**.
 
----
-
-## 4. Quando a documentação precisa mudar
-
-Esta é a regra mais importante deste skill.
-
-| Você mudou | Atualize |
+| You changed | Update |
 | --- | --- |
-| Token de cor / tema | `docs/UI-VISUAL-STANDARD.md` seção 2 |
-| Tipografia | seção 3 |
-| Espaçamento, dimensão fixa | seção 4 |
-| Raio de canto | seção 5 |
-| Duração de animação | seção 7 |
-| Componente novo em `ui/components/` | seção 8 + inventário em `skills/creating-components/SKILL.md` |
-| Mapa de teclas | seção 9 |
-| Nova camada, repositório ou serviço | `docs/ARCHITECTURE.md` |
-| Permissão nova | `README.md` + `docs/ARCHITECTURE.md` |
-| Cue de som | `docs/ARCHITECTURE.md` (tabela de áudio) |
+| theme color token | `docs/UI-VISUAL-STANDARD.md` §2 + `skills/applying-visual-standard/references/palette.md` |
+| type scale | standard §3 + `references/typography-and-layout.md` |
+| spacing / fixed geometry | standard §4 + `references/typography-and-layout.md` |
+| corner radius | standard §5 + `references/typography-and-layout.md` |
+| animation duration | standard §7 + `references/motion-and-depth.md` |
+| component in `ui/components/` | standard §8 + component inventory in `skills/creating-components/SKILL.md` |
+| key map | standard §9 + `references/interaction.md` |
+| new layer / repository / service | `docs/ARCHITECTURE.md` |
+| new permission | `README.md` + `docs/ARCHITECTURE.md` |
+| new sound cue | `docs/ARCHITECTURE.md` §9 + `references/interaction.md` |
+| new skill | `skills/README.md` |
 
-**Documentação e código no mesmo commit. Sempre.** Documentação desatualizada é pior que ausente: ela mentir e induz erro.
+Stale documentation is worse than absent documentation — it actively misleads. If you cannot update the doc in the same commit, do not make the change.
 
-### Introduzir um token novo
+### Adding a token
 
-Exige justificativa **escrita no corpo do commit**: por que nenhum token existente serve. Se não consegue justificar em uma frase, o token não é necessário.
+Justify it in one sentence in the commit body: why no existing token serves. If you cannot, the token is unnecessary.
 
----
+## Release checklist
 
-## 5. Release
+- [ ] `./build.sh` green (build + tests + signature)
+- [ ] `python3 skills/design-review/scripts/audit_ui.py` returns `RESULT: PASS`
+- [ ] `versionCode` bumped in `app/build.gradle.kts`
+- [ ] `versionName` updated
+- [ ] `README.md` reflects reality
+- [ ] Docs match code
+- [ ] Nothing described as working that was only compiled
 
-### Checklist
+## Honest validation state
 
-- [ ] `./build.sh` verde (build + testes + assinatura)
-- [ ] Varredura de mocks vazia (skill `design-review`, bloco 1)
-- [ ] Varredura de hex solto fora do tema vazia
-- [ ] `versionCode` incrementado em `app/build.gradle.kts`
-- [ ] `versionName` atualizado
-- [ ] `README.md` reflete o estado real
-- [ ] `docs/UI-VISUAL-STANDARD.md` sem divergência do código
+This environment has **no `/dev/kvm`**, so Android cannot be emulated.
 
-### Instalar em dispositivo
-
-```bash
-adb install -r console-launcher/app/build/outputs/apk/release/app-release.apk
-```
-
-### Definir como launcher padrão
-
-Configurações → Apps → App padrão → Tela inicial → **Console Launcher**.
-Em alguns aparelhos o seletor aparece ao pressionar Home.
-
----
-
-## 6. Estado de validação honesto
-
-O ambiente de desenvolvimento atual **não tem `/dev/kvm`**, portanto não emula Android.
-
-| Validação | Viável aqui? |
+| Verification | Possible here |
 | --- | --- |
-| Compilação | ✅ `./build.sh` |
-| Manifesto final (`aapt2 dump badging`) | ✅ |
-| Assinatura (`apksigner verify`) | ✅ |
-| Testes JVM | ✅ |
-| Varredura estática de mocks/tokens | ✅ |
-| Listar apps reais | ❌ precisa dispositivo |
-| Abrir jogo | ❌ precisa dispositivo |
-| Sliders de volume/brilho | ❌ precisa dispositivo |
-| Navegação por gamepad | ❌ precisa dispositivo |
+| Compile | ✅ `./build.sh` |
+| Final manifest (`aapt2 dump badging`) | ✅ |
+| Signature (`apksigner verify`) | ✅ |
+| JVM unit tests | ✅ |
+| Static audit of mocks/literals | ✅ |
+| List real installed apps | ❌ needs device |
+| Launch a game | ❌ needs device |
+| Volume / brightness sliders | ❌ needs device |
+| Gamepad navigation | ❌ needs device |
 
-**Regra:** nunca declare "funcionando" o que só foi compilado. Diga "compila e assinado; execução não validada no dispositivo".
+**Never describe compiled code as "working".** Say: "compiles and is signed; runtime not validated on device."
 
----
+## Git
 
-## 7. Git
-
-O repositório remoto é `origin` → `github.com/MaiconJh/Console_Launcher`.
+Remote is `origin` → `github.com/MaiconJh/Console_Launcher`.
 
 ```bash
 cd /home/user/webapp
@@ -168,42 +110,33 @@ git commit -m "docs: ..."
 git push origin master
 ```
 
-**Nunca** force-push. **Nunca** reescreva histórico já publicado.
+Never force-push. Never rewrite published history.
 
----
-
-## 8. Estrutura do repositório
+## Repository layout
 
 ```
-webapp/                      # raiz do repositório
+webapp/
 └── console-launcher/
     ├── README.md
     ├── build.sh
     ├── docs/
-    │   ├── UI-VISUAL-STANDARD.md    # padrão visual (autoritativo)
-    │   └── ARCHITECTURE.md          # camadas e contratos
+    │   ├── UI-VISUAL-STANDARD.md
+    │   └── ARCHITECTURE.md
     ├── skills/
-    │   ├── README.md                # índice
-    │   ├── creating-screens/
-    │   ├── creating-components/
-    │   ├── design-review/
-    │   └── project-maintenance/
+    │   ├── README.md
+    │   ├── applying-visual-standard/   SKILL.md + references/
+    │   ├── creating-screens/           SKILL.md + references/ + assets/
+    │   ├── creating-components/        SKILL.md + references/ + assets/
+    │   ├── design-review/              SKILL.md + references/ + scripts/
+    │   └── project-maintenance/        SKILL.md + references/
     ├── keystore/
-    └── app/src/
-        ├── main/java/com/consolelauncher/
-        └── test/java/com/consolelauncher/
+    └── app/src/{main,test}/java/com/consolelauncher/
 ```
 
-Ao adicionar uma skill, registre-a em `skills/README.md`.
+## Where the detail lives
 
----
-
-## 9. Erros frequentes de build
-
-| Erro | Causa | Correção |
-| --- | --- | --- |
-| `Unresolved reference` em Compose | import faltando após refatorar | adicione o import; `fillMaxSize`, `graphicsLayer` são os mais esquecidos |
-| `Argument type mismatch: Double vs Float` | literal `0.30` em parâmetro `Float` | use `0.30f` |
-| `SDK location not found` | `local.properties` ausente | crie com `sdk.dir=/home/user/android-sdk` |
-| `Duplicate JVM target` | Kotlin e Java divergentes | ambos em 17 |
-| Build "travado" sem erro | cache corrompido | `rm -rf .gradle .kotlin build app/build` |
+| Need | File |
+| --- | --- |
+| Gradle setup, signing, build errors | `references/build-and-release.md` |
+| Test conventions and what to test | `references/testing.md` |
+| Documentation upkeep workflow | `references/documentation-upkeep.md` |

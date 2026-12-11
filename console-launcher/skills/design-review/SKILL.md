@@ -1,148 +1,121 @@
-# SKILL — Revisão de design (design review)
-
-Checklist auditável para revisar qualquer mudança de UI antes de aceitar. Cada item é verificável por leitura de código ou por teste manual.
-
-**Referência:** [`../../docs/UI-VISUAL-STANDARD.md`](../../docs/UI-VISUAL-STANDARD.md)
-
+---
+name: design-review
+description: Audits a Console Launcher UI change against the project's visual standard and its three invariants (zero mocks, zero literal design values, focus always visible). Use when reviewing a diff, validating a screenshot or build before release, or checking your own work before committing. Runs an automated script over the source tree and pairs it with the manual controller and touch checks that cannot be verified statically.
+license: MIT
 ---
 
-## Como executar
+# Design review
 
-Rode as verificações na ordem abaixo. **Pare no primeiro item reprovado** — não adianta revisar espaçamento de um componente que já violou zero mocks.
+Seven blocks, run in order. **Stop at the first failing block** — there is no point reviewing spacing on a component that already violated an invariant.
 
-Ao final, produza um relatório com veredito por bloco: **APROVADO** / **REPROVADO** / **RESSALVA**.
+Produce a verdict per block: **APROVADO** / **REPROVADO** / **RESSALVA**.
 
----
+## Automated pass first
 
-## Bloco 1 — Invariantes do projeto (reprovação automática)
+```bash
+python3 skills/design-review/scripts/audit_ui.py
+```
 
-Estes três não admitem ressalva. Falhou → reprovado.
+Exit code `0` = clean, `1` = violations found. Run it from the repository root (`console-launcher/`). It checks invariants 1 and 2, banned modifiers, unremembered allocations, and missing list keys. Details: `references/audit-checks.md`.
+
+The script cannot check controller behaviour, visual focus, or animation feel. Blocks 5–7 below are manual.
+
+## Block 1 — Invariants (automatic rejection)
 
 ### 1.1 Zero mocks
 
-```bash
-grep -rn "TODO\|FIXME\|mock\|Mock\|placeholder\|lorem" app/src/
-grep -rniE "\"GTA|\"FIFA|\"Fortnite|\"Call of Duty|fakeGame|dummyData" app/src/
-```
+Every visible datum must trace to a real API.
 
-Manual: todo dado visível tem origem rastreável?
-
-| Dado na tela | Origem exigida |
+| Datum | Required source |
 | --- | --- |
-| Lista de apps | `PackageManager` |
-| Ícone / banner | `PackageManager.getApplicationIcon/Banner` |
-| Categoria | `ApplicationInfo.category` |
-| Bateria | `BatteryManager` |
+| App list | `PackageManager` |
+| Icon / banner | `getApplicationIcon` / `getApplicationBanner` |
+| Category | `ApplicationInfo.category` |
+| Battery | `BatteryManager` |
 | Volume | `AudioManager` |
-| Brilho | `WindowManager` / `Settings.System` |
-| Wi-Fi | `ConnectivityManager` |
-| Bluetooth | `BluetoothAdapter` |
-| Relógio | relógio do sistema |
-| Último acesso | `DataStore` (escrito por `onLaunched`) |
-| Favoritos/estante/ocultos/tema/som | `DataStore` |
+| Brightness | `WindowManager` / `Settings.System` |
+| Wi-Fi | `ConnectivityManager` + `NetworkCapabilities` |
+| Bluetooth | `BluetoothAdapter.isEnabled` |
+| Clock | system clock |
+| Last access | `DataStore` (written by `onLaunched`) |
+| Favorites / shelf / hidden / theme / sound | `DataStore` |
 
-### 1.2 Zero valor literal de design
+**Fail if:** any list is hardcoded, any percentage is a constant, any "recommended" content exists, any icon is a generic placeholder when the real one is unavailable.
 
-```bash
-# hex fora do tema
-grep -rn "Color(0xFF" app/src/main/java --include=*.kt | grep -v "ui/theme/Theme.kt"
+### 1.2 Zero literal design values
 
-# cores nomeadas sem alpha (borda/scrim é permitido)
-grep -rn "Color\.\(Red\|Blue\|Green\|Gray\|Yellow\|Magenta\|Cyan\)" app/src/main/java
-```
+- No `Color(0xFF…)` outside `ui/theme/Theme.kt`.
+- No named `Color.X` without `.copy(alpha = …)` (borders/scrims only).
+- No inline `fontSize` outside `Theme.kt`.
+- No arbitrary `dp` for spacing or radius outside the documented scale.
+- No literal animation duration outside the motion table.
 
-Todo `Color(...)` deve vir de `LocalConsolePalette.current`. `Color.Black`/`Color.White` só com `.copy(alpha = ...)`.
+### 1.3 Focus always visible
 
-### 1.3 Foco visível
+For every interactive element in the diff: is there a visual focus change (border, halo, scale, or fill)? A ripple alone fails.
 
-Para cada `consoleClickable` / `consoleClickableWithSecondary` no diff: existe mudança visual de foco (borda, halo, escala ou fundo)?
+## Block 2 — Tokens
 
----
+- [ ] No raw `Modifier.clickable` (only `ConsoleModifiers.kt` may use it)
+- [ ] No `Modifier.shadow`
+- [ ] Sound via `sound.play(Cue)`, never a player instantiated in a screen
+- [ ] No emoji in UI strings
+- [ ] Radius matches the scale for the element's area
 
-## Bloco 2 — Conformidade de tokens
+## Block 3 — Layout
 
-| Verificação | Comando / método |
+- [ ] Home side margin `40.dp`
+- [ ] Panel padding `20.dp`
+- [ ] Side panel hugs the edge with `20–26.dp` margin, does not center
+- [ ] Hero column ≤ `0.62f` width
+- [ ] Guide rail `216.dp`, System panel `392.dp`
+- [ ] Space between sections exceeds space within a section
+
+## Block 4 — Motion
+
+- [ ] Focus ≤ `150ms` (`140ms` standard)
+- [ ] Overlay fade `160–180ms`
+- [ ] Panel slide `220–260ms`
+- [ ] Backdrop crossfade `420ms`
+- [ ] Exit faster than enter
+- [ ] No spring bounce
+- [ ] Infinite animation only on focus/status, never decorative
+
+## Block 5 — States (manual)
+
+- [ ] Loading state exists
+- [ ] Empty state exists and offers a real action
+- [ ] Populated state renders real data
+- [ ] No shimmer, skeleton, or decorative spinner
+
+## Block 6 — Controller and touch (manual, requires a device)
+
+| Action | Expected |
 | --- | --- |
-| Nenhum `clickable` cru | `grep -rn "\.clickable(" app/src/main/java` → deve retornar só `ConsoleModifiers.kt` |
-| Nenhuma sombra | `grep -rn "\.shadow(" app/src/main/java` → vazio |
-| Tipografia tokenizada | `grep -rn "fontSize = [0-9]" app/src/main/java` → só `ui/theme/Theme.kt` |
-| Cues de som usadas | `grep -rn "SoundEngine.Cue" app/src/main/java` |
-| Sem emoji na UI | inspeção visual de strings de UI |
+| D-Pad left/right in carousel | focus moves, card scales, backdrop crossfades |
+| `A` on focused card | launches the real app |
+| `X` on focused card | opens the context overlay |
+| `L1` | opens Guide |
+| `R1` | opens System |
+| `B` with overlay open | closes the overlay, stays in launcher |
+| `B` with no overlay | exits to system |
+| Tap everything above | identical behaviour |
+| First frame | focus already on first card, no touch needed |
+
+## Block 7 — Performance
+
+- [ ] Bitmaps wrapped in `remember`
+- [ ] Lists have stable `key`
+- [ ] No I/O in composition
+- [ ] Halo animates only on the focused item
+- [ ] Carousel scrolls at target frame rate
 
 ---
 
-## Bloco 3 — Layout e composição
-
-- [ ] Margem lateral da Home = `40.dp`
-- [ ] Padding de painel = `20.dp`
-- [ ] Painel lateral encosta na borda com margem `20–26.dp` (não centraliza)
-- [ ] Coluna do herói ≤ `0.62f` da largura
-- [ ] Rail do Guia = `216.dp`, painel Sistema = `392.dp`
-- [ ] Raio coerente com a tabela da seção 5 (raio cresce com a área)
-- [ ] Espaço entre seções > espaço dentro da seção
-
----
-
-## Bloco 4 — Movimento
-
-- [ ] Navegação de foco ≤ `150ms` (`140ms` é o padrão)
-- [ ] Fade de overlay `160–180ms`
-- [ ] Slide de painel `220–260ms`
-- [ ] Crossfade de fundo = `420ms`
-- [ ] Entrada mais lenta que saída
-- [ ] Sem spring com bounce
-- [ ] Animação infinita só em foco/status, nunca em decoração de fundo
-
-```bash
-grep -rho "tween([0-9]*)" app/src/main/java | sort | uniq -c
-```
-
----
-
-## Bloco 5 — Estados
-
-Toda lista tem os três estados?
-
-- [ ] Carregando
-- [ ] Vazio com ação real (quando aplicável)
-- [ ] Preenchido
-
-Proibido: shimmer, skeleton, spinner decorativo.
-
----
-
-## Bloco 6 — Gamepad e toque
-
-Teste manual obrigatório:
-
-| Ação | Esperado |
-| --- | --- |
-| D-Pad esquerda/direita no carrossel | foco move, card cresce, fundo faz crossfade |
-| `A` no card focado | abre o app real |
-| `X` no card focado | abre `ContextOverlay` |
-| `L1` | abre Guia |
-| `R1` | abre Sistema |
-| `B` com overlay aberto | fecha overlay, não sai do launcher |
-| `B` sem overlay | sai do launcher (comportamento de HOME) |
-| Toque em tudo acima | funciona igual |
-| Foco inicial ao abrir | primeiro card, sem precisar tocar |
-
----
-
-## Bloco 7 — Performance
-
-- [ ] Bitmaps com `remember`
-- [ ] Listas com `key` estável
-- [ ] Nenhum I/O em composição (tudo em `LaunchedEffect` + `Dispatchers.IO/Default`)
-- [ ] Halo animado apenas no card focado
-- [ ] Scroll do carrossel a 60/120 FPS
-
----
-
-## Template de relatório
+## Report template
 
 ```markdown
-## Design review — <arquivo ou feature>
+## Design review — <file or feature>
 
 **Veredito:** APROVADO / REPROVADO / RESSALVA
 
@@ -152,40 +125,33 @@ Teste manual obrigatório:
 - 1.3 Foco visível: OK
 
 ### Bloco 2 — Tokens
-- OK / falha com arquivo:linha
-
 ### Bloco 3 — Layout
-- ...
-
-### Bloco 4 — Movimento
-- ...
-
+### Bloco 4 — Motion
 ### Bloco 5 — Estados
-- ...
-
-### Bloco 6 — Gamepad/toque
-- Não testável estaticamente — requer dispositivo
-
+### Bloco 6 — Gamepad/toque   (não testável estaticamente)
 ### Bloco 7 — Performance
-- ...
 
 ### Ações necessárias
-1. arquivo:linha — problema — correção sugerida
+1. arquivo:linha — problema — correção
 ```
 
----
+## Acceptable caveats
 
-## Ressalvas aceitáveis
+Only these, and they must be recorded:
 
-Só estas (e devem ser registradas, não ignoradas):
+- Feature declared incomplete by the author (e.g. "áudio pendente").
+- Device-only verification impossible in this environment — mark as **não validado**, never as passing.
+- `Color.White.copy(alpha = …)` for borders and scrims, which the standard permits.
 
-- Feature incompleta declarada explicitamente pelo autor (ex.: áudio pendente).
-- Teste em dispositivo impossível no ambiente atual — declarar como não validado.
-- Uso de `Color.White.copy(alpha=...)` em borda/scrim: permitido pelo standard.
+## Unacceptable caveats
 
-## Ressalvas inaceitáveis
+- "Vou ajustar o foco depois."
+- "Ficou provisório" with no tracked issue.
+- A hex literal justified aesthetically.
+- Mock data "just to show the layout".
+- Claiming a device test that was not performed.
 
-- "Depois eu ajusto o foco."
-- "Ficou provisório." sem issue rastreada.
-- Hex solto com justificativa estética.
-- Dado mockado "só para demonstrar layout".
+## Reference
+
+- Full standard: `../applying-visual-standard/SKILL.md`
+- Which violations the script catches: `references/audit-checks.md`
